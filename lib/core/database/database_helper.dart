@@ -33,6 +33,15 @@ class DatabaseHelper {
   }
 
   Future<void> _createTables(Database db, int version) async {
+        await db.execute('''
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        passwordHash TEXT NOT NULL,
+        createdAt TEXT NOT NULL
+      )
+    ''');
     await db.execute('''
       CREATE TABLE colors (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,6 +56,7 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE clothes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
         name TEXT NOT NULL,
         imagePath TEXT NOT NULL,
         category TEXT NOT NULL,
@@ -61,9 +71,12 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE outfits (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL,
         name TEXT NOT NULL,
         createdAt TEXT NOT NULL,
-        isFavorite INTEGER NOT NULL DEFAULT 0
+        isFavorite INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (userId) REFERENCES users(id)
+          ON DELETE CASCADE
       )
     ''');
 

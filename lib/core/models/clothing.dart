@@ -1,5 +1,6 @@
 class Clothing {
   final int? id;
+  final int userId;
   final String name;
   final String imagePath;
   final String category;
@@ -10,6 +11,7 @@ class Clothing {
 
   Clothing({
     this.id,
+    required this.userId,
     required this.name,
     required this.imagePath,
     required this.category,
@@ -22,6 +24,7 @@ class Clothing {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'userId': userId,
       'name': name,
       'imagePath': imagePath,
       'category': category,
@@ -35,6 +38,7 @@ class Clothing {
   factory Clothing.fromMap(Map<String, dynamic> map) {
     return Clothing(
       id: map['id'] as int?,
+      userId: map['userId'] as int,
       name: map['name'] as String,
       imagePath: map['imagePath'] as String,
       category: map['category'] as String,
