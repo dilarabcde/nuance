@@ -221,7 +221,7 @@ Değerlendirmede yaratıcılık ve özgünlük 40 puan, diğer teknik ve sunum �
 
 `outfits.userId` zorunlu, ancak `Outfit` modelinde ve harita dönüşümlerinde yok. `clothes.userId` için kullanıcı yabancı anahtarı yok. Kombin-kıyafet ilişkisi aynı kullanıcıya ait kayıtları zorunlu kılmıyor. Ayrıca mevcut zincirleme silmeler, kıyafet silindiğinde kombin içeriğini ve kombin silindiğinde takvim kaydını etkileyebiliyor. Bir kombin düzenlendiğinde takvim kaydı güncel kombine işaret etmeye devam ediyor. İlk hafta bu durumlar için veriyi koruyan çözüm ve gerekiyorsa sürüm geçişi tasarlanmalı.
 
-Aşağıdaki tarihler 24 Aralık teslimine göre önerilen çalışma sırasıdır. Modül sorumlularını ekip belirler.
+Aşağıdaki tarihler 24 Aralık teslimine göre önerilen çalışma sırasıdır. Modül sorumlulukları 10. bölümde belirtilmiştir.
 
 | Tarih | İşler | Doğrulama |
 | --- | --- | --- |
@@ -229,5 +229,15 @@ Aşağıdaki tarihler 24 Aralık teslimine göre önerilen çalışma sırasıd�
 | 8–14 Aralık | Birinci haftanın veri sözleşmeleriyle Kombin Stüdyosu, Eksik Parça Asistanı, takvim ve Dolap Dedektifi üzerinde paralel ilerle. Renk Laboratuvarı için fotoğraftan RGB/HEX, en yakın renk ve çoklu uyum kesişimi akışlarını geliştir. | Eksik parça önerisinin gardıroba öncelik verdiğini ve kombin katkısını doğru saydığını doğrula. İstatistiklerin yalnızca giyilen kayıtları içerdiğini, geçmiş kayıtların korunduğunu ve minimum değişiklik önerisinin çalıştığını kontrol et. Renk eşleştirmesini ve ortak uyumu bilinen girdilerle test et. |
 | 15–21 Aralık | Dört ekranı bütünleştir. Filtreleri, alışveriş aramasını, renk düzeltmeyi, çoklu taramayı ve ekranlar arası öneri akışlarını tamamla. Android cihazda kamera, galeri, çevrimdışı kullanım ve veri kalıcılığı senaryolarını çalıştır. | `flutter analyze`, ilgili testler ve üç özgün özelliği kapsayan cihaz demosu. |
 | 22–24 Aralık | APK oluştur, temiz kurulumda dene, raporu ve yapay zekâ kullanım açıklamasını hazırla, canlı demo provası yap. | Çalışan APK, kaynak kodu ve kısa proje raporu teslim için hazır. |
+
+## 10. Kesin görev dağılımı
+
+| Ekip üyesi | Branch | Sorumlu olduğu dosya ve klasörler |
+| --- | --- | --- |
+| Dilara | `feature/dilara` | `lib/features/wardrobe/`, `lib/features/calendar/` |
+| Beyza | `feature/beyza` | `lib/features/outfit/`, `lib/features/auth/` |
+| Nur | `feature/nur` | `lib/features/assistant/`, `lib/core/routes/`, `lib/core/theme/`, `lib/main.dart` |
+
+Her ekip üyesi kendi modüllerinin geliştirilmesinden sorumludur. Ortak altyapı dosyalarındaki değişiklikleri uygulamadan önce ekiple koordine edin. Önceden belirlenen proje özelliklerini ve algoritmaları koruyun.
 
 Ekip ve geliştirme kuralları için [AGENTS.md](AGENTS.md) dosyasını kullan.
