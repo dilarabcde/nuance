@@ -23,9 +23,18 @@ Modüller:
 - lib/features/outfit/: Kombin Stüdyosu ve Eksik Parça Asistanı.
 - lib/features/calendar/: Takvim ve Dolap Dedektifi.
 - lib/features/assistant/: Renk Laboratuvarı.
+- lib/features/auth/: Giriş ve kayıt.
 - lib/core/: Ortak altyapı, modeller, veritabanı ve servisler.
 
-Kişilerin nihai modül dağılımını ben belirleyeceğim. Benim adıma görev dağılımı yapma.
+### Kesin görev dağılımı
+
+| Ekip üyesi | Branch | Sorumlu olduğu dosya ve klasörler |
+| --- | --- | --- |
+| Dilara | `feature/dilara` | `lib/features/wardrobe/`, `lib/features/calendar/` |
+| Beyza | `feature/beyza` | `lib/features/outfit/`, `lib/features/auth/` |
+| Nur | `feature/nur` | `lib/features/assistant/`, `lib/core/routes/`, `lib/core/theme/`, `lib/main.dart` |
+
+Her ekip üyesi kendi modüllerinin geliştirilmesinden sorumludur. Ortak altyapı dosyalarındaki değişiklikleri uygulamadan önce ekiple koordine edin. Önceden belirlenen proje özelliklerini ve algoritmaları koruyun.
 
 Bir ekip üyesinin diğer ekip üyesinin kodlarını değiştirmeden geliştirme yapabilmesini sağla. Ortak fonksiyonlar ve veri modelleri açıkça tanımlansın.
 
