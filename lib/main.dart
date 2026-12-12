@@ -1,83 +1,213 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sqflite/sqflite.dart';
 
 import 'core/database/database_helper.dart';
 import 'core/models/clothing.dart';
 import 'core/models/color_compatibility.dart';
+import 'core/models/user.dart';
+import 'core/routes/app_routes.dart';
+import 'core/theme/app_theme.dart';
+import 'features/assistant/color_scanner_screen.dart';
+import 'features/auth/auth_flow.dart';
+import 'features/auth/auth_repository.dart';
+import 'features/calendar/calendar_screen.dart';
 import 'features/outfit/outfit_builder_screen.dart';
 import 'features/outfit/outfit_repository.dart';
-
-const _demoUserId = 1;
+import 'features/wardrobe/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  final database = await DatabaseHelper.instance.database;
-  await _ensureDemoUser(database);
-
-  final clothes = await _loadClothes(database);
-  final compatibilityRules = await _loadCompatibilityRules(database);
-
-  runApp(
-    MyApp(
-      userId: _demoUserId,
-      clothes: clothes,
-      compatibilityRules: compatibilityRules,
-      repository: DatabaseOutfitRepository(),
-    ),
-  );
+  await DatabaseHelper.instance.database;
+  runApp(const NuanceApp());
 }
 
-Future<void> _ensureDemoUser(Database database) async {
-  await database.insert('users', {
-    'id': _demoUserId,
-    'name': 'Demo Kullanıcı',
-    'email': 'demo@nuance.local',
-    'passwordHash': 'temporary-demo-user',
-    'createdAt': DateTime.now().toUtc().toIso8601String(),
-  }, conflictAlgorithm: ConflictAlgorithm.ignore);
-}
-
-Future<List<Clothing>> _loadClothes(Database database) async {
-  final rows = await database.query(
-    'clothes',
-    where: 'userId = ?',
-    whereArgs: [_demoUserId],
-  );
-  return rows.map(Clothing.fromMap).toList();
-}
-
-Future<List<ColorCompatibility>> _loadCompatibilityRules(
-  Database database,
-) async {
-  final rows = await database.query('color_compatibility');
-  return rows.map(ColorCompatibility.fromMap).toList();
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({
-    super.key,
-    required this.userId,
-    required this.clothes,
-    required this.compatibilityRules,
-    required this.repository,
-  });
-
-  final int userId;
-  final List<Clothing> clothes;
-  final List<ColorCompatibility> compatibilityRules;
-  final OutfitRepository repository;
+class NuanceApp extends StatelessWidget {
+  const NuanceApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Nuance',
-      home: OutfitBuilderScreen(
+      theme: AppTheme.light,
+      initialRoute: AppRoutes.authentication,
+      routes: {AppRoutes.authentication: (_) => const _AuthenticationGate()},
+    );
+  }
+}
+
+class _AuthenticationGate extends StatefulWidget {
+  const _AuthenticationGate();
+
+  @override
+  State<_AuthenticationGate> createState() => _AuthenticationGateState();
+}
+
+class _AuthenticationGateState extends State<_AuthenticationGate> {
+  int? _userId;
+
+  Future<void> _onAuthenticated(User user) async {
+    final userId = user.id;
+    if (userId == null) {
+      throw StateError('Oturum açan kullanıcının kimliği bulunamadı.');
+    }
+    if (!mounted) return;
+    setState(() => _userId = userId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = _userId;
+    if (userId != null) {
+      return _MainNavigationScreen(key: ValueKey(userId), userId: userId);
+    }
+
+    return AuthFlow(
+      authRepository: DatabaseAuthRepository(),
+      onAuthenticated: _onAuthenticated,
+    );
+  }
+}
+
+class _MainNavigationScreen extends StatefulWidget {
+  const _MainNavigationScreen({super.key, required this.userId});
+
+  final int userId;
+
+  @override
+  State<_MainNavigationScreen> createState() => _MainNavigationScreenState();
+}
+
+class _MainNavigationScreenState extends State<_MainNavigationScreen> {
+  int _selectedIndex = 0;
+  int _outfitRefreshVersion = 0;
+  int _colorRefreshToken = 0;
+  late Future<_OutfitTabData> _outfitData = _loadOutfitData();
+
+  Future<_OutfitTabData> _loadOutfitData() async {
+    final database = await DatabaseHelper.instance.database;
+    final clothingRows = await database.query(
+      'clothes',
+      where: 'userId = ?',
+      whereArgs: [widget.userId],
+      orderBy: 'createdAt DESC, id DESC',
+    );
+    final compatibilityRows = await database.query('color_compatibility');
+    return _OutfitTabData(
+      clothes: clothingRows
+          .map(Clothing.fromMap)
+          .where((clothing) => clothing.userId == widget.userId)
+          .toList(growable: false),
+      compatibilityRules: compatibilityRows
+          .map(ColorCompatibility.fromMap)
+          .toList(growable: false),
+    );
+  }
+
+  void _selectTab(int index) {
+    setState(() {
+      _selectedIndex = index;
+      if (index == 1) {
+        // Reload wardrobe items whenever the Outfit tab opens so clothes
+        // added on the Wardrobe tab appear in the builder.
+        _outfitRefreshVersion++;
+        _outfitData = _loadOutfitData();
+      }
+      if (index == 3) {
+        _colorRefreshToken++;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = widget.userId;
+    final pages = <Widget>[
+      HomeScreen(key: const ValueKey(AppRoutes.wardrobe), userId: userId),
+      _buildOutfitTab(userId),
+      CalendarScreen(key: const ValueKey(AppRoutes.calendar), userId: userId),
+      ColorScannerScreen(
+        key: const ValueKey(AppRoutes.colorLab),
         userId: userId,
-        clothes: clothes,
-        compatibilityRules: compatibilityRules,
-        repository: repository,
+        refreshToken: _colorRefreshToken,
+      ),
+    ];
+
+    return Scaffold(
+      body: IndexedStack(index: _selectedIndex, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: _selectTab,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.checkroom_outlined),
+            selectedIcon: Icon(Icons.checkroom),
+            label: 'Gardırop',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.style_outlined),
+            selectedIcon: Icon(Icons.style),
+            label: 'Kombin',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Takvim',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.color_lens_outlined),
+            selectedIcon: Icon(Icons.color_lens),
+            label: 'Renk',
+          ),
+        ],
       ),
     );
   }
+
+  Widget _buildOutfitTab(int userId) {
+    return FutureBuilder<_OutfitTabData>(
+      key: ValueKey(_outfitRefreshVersion),
+      future: _outfitData,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Kombin verileri yüklenemedi.'),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => setState(() {
+                    _outfitRefreshVersion++;
+                    _outfitData = _loadOutfitData();
+                  }),
+                  child: const Text('Yeniden dene'),
+                ),
+              ],
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final data = snapshot.data!;
+        return OutfitBuilderScreen(
+          key: ValueKey('outfit-$_outfitRefreshVersion'),
+          userId: userId,
+          clothes: data.clothes,
+          compatibilityRules: data.compatibilityRules,
+          repository: DatabaseOutfitRepository(),
+        );
+      },
+    );
+  }
+}
+
+class _OutfitTabData {
+  const _OutfitTabData({
+    required this.clothes,
+    required this.compatibilityRules,
+  });
+
+  final List<Clothing> clothes;
+  final List<ColorCompatibility> compatibilityRules;
 }

@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuance - Giriş')),
+      appBar: AppBar(title: const Text('Nuance')),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

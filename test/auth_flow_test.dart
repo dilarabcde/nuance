@@ -19,14 +19,14 @@ void main() {
       ),
     );
 
-    expect(find.text('Nuance - Giriş'), findsOneWidget);
+    expect(find.text('Nuance'), findsOneWidget);
     await tester.tap(find.text('Hesabın yok mu? Kayıt ol'));
     await tester.pumpAndSettle();
     expect(find.text('Nuance - Kayıt'), findsOneWidget);
 
     await tester.tap(find.text('Zaten hesabın var mı? Giriş yap'));
     await tester.pumpAndSettle();
-    expect(find.text('Nuance - Giriş'), findsOneWidget);
+    expect(find.text('Nuance'), findsOneWidget);
   });
 
   testWidgets('geçerli giriş callback’i ile kullanıcıyı bildirir', (
