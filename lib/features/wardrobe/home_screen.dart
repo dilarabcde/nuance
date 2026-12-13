@@ -245,7 +245,9 @@ class _WardrobeListState extends State<_WardrobeList> {
                       '${items.length} kıyafet · ${categories.length} kategori',
                     ),
                     DailyOutfitCard(
-                      key: ValueKey(_items),
+                      // Sekme değişince üst ekran yeniden kurulur. Filtre
+                      // değişince ise widget aynı kalır ve öneri korunur.
+                      key: ValueKey((_items, widget)),
                       userId: widget.userId,
                     ),
                     FilledButton.icon(
