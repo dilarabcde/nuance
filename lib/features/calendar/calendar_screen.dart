@@ -64,6 +64,14 @@ class _CalendarBodyState extends State<_CalendarBody> {
   late var _entries = _loadMonth(_focusedDay);
   bool _saving = false;
 
+  @override
+  void didUpdateWidget(covariant _CalendarBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Sekmeler bellekte kalır. Diğer ekranlarda yapılan değişiklikleri
+    // seçili günü değiştirmeden takvime ve Dolap Dedektifi'ne yansıt.
+    _entries = _loadMonth(_focusedDay);
+  }
+
   String _dateKey(DateTime day) =>
       DateUtils.dateOnly(day).toIso8601String().split('T').first;
 
@@ -350,12 +358,14 @@ class _CalendarBodyState extends State<_CalendarBody> {
         'calendar_entries',
         {'isWorn': entry.isWorn ? 0 : 1},
         where: '''
-          id = ? AND isWorn = ?
+          id = ? AND outfitId = ? AND date = ? AND isWorn = ?
           AND (? = 1 OR substr(date, 1, 10) <= ?)
           AND outfitId IN (SELECT id FROM outfits WHERE userId = ?)
           ''',
         whereArgs: [
           entry.id,
+          entry.outfitId,
+          entry.date,
           entry.isWorn ? 1 : 0,
           entry.isWorn ? 1 : 0,
           _dateKey(DateTime.now()),
@@ -565,6 +575,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
                 ),
             const Divider(),
             ExpansionTile(
+              key: const ValueKey('wardrobeDetective'),
               title: const Text('Dolap Dedektifi'),
               children: [
                 WardrobeDetective(

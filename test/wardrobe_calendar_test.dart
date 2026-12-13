@@ -185,6 +185,151 @@ void main() {
     expect(writes, 0);
   });
 
+  testWidgets('Gardıroba dönünce günlük öneri güncellenir', (tester) async {
+    var saved = false;
+    _mockSqlite(
+      query: (sql, values) {
+        expect(values, [7]);
+        if (!saved || !sql.contains('AS outfitName')) return [];
+        return [
+          {
+            'outfitId': 12,
+            'outfitName': 'Yeni kombin',
+            'clothingName': 'Kazak',
+          },
+        ];
+      },
+    );
+
+    Future<void> selectTab(int index) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: IndexedStack(
+            index: index,
+            children: [HomeScreen(userId: 7), const SizedBox()],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await selectTab(0);
+    expect(find.textContaining('Öneri görmek için'), findsOneWidget);
+    await selectTab(1);
+    saved = true;
+    await selectTab(0);
+    expect(find.text('Yeni kombin'), findsOneWidget);
+    expect(find.text('Kazak'), findsOneWidget);
+  });
+
+  for (final linked in [false, true]) {
+    testWidgets(
+      linked ? 'Kombindeki kıyafet korunur' : 'Silinen kıyafet listeden kalkar',
+      (tester) async {
+        var deleted = false;
+        var attempts = 0;
+        _mockSqlite(
+          query: (sql, values) {
+            if (deleted || sql.contains('AS outfitName')) return [];
+            return [
+              _clothing(
+                id: 4,
+                name: 'Kazak',
+                category: 'Üst giyim',
+                colorId: 1,
+                colorName: 'Beyaz',
+              ),
+            ];
+          },
+          write: (call) async {
+            final args = call.arguments as Map;
+            expect(args['sql'], contains('id = ? AND userId = ?'));
+            expect(args['sql'], contains('NOT EXISTS'));
+            expect(args['sql'], contains('outfit_items'));
+            expect(args['arguments'], [4, 7]);
+            attempts++;
+            deleted = !linked;
+            return deleted ? 1 : 0;
+          },
+        );
+        await tester.pumpWidget(const MaterialApp(home: HomeScreen(userId: 7)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Kıyafet işlemleri'));
+        await tester.pumpAndSettle();
+        for (var step = 0; step < 2; step++) {
+          await tester.tap(find.text('Sil'));
+          await tester.pumpAndSettle();
+        }
+        expect(attempts, 1);
+        expect(find.text('Kazak'), linked ? findsOneWidget : findsNothing);
+        expect(
+          find.text(
+            linked
+                ? 'Kıyafet bulunamadı veya bir kombinde kullanılıyor.'
+                : 'Kıyafet silindi.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  testWidgets('Takvime dönünce kombin ve açık kullanım listesi yenilenir', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final today = DateTime.now().toIso8601String().split('T').first;
+    var changed = false;
+    _mockSqlite(
+      query: (sql, values) {
+        if (sql.contains('WITH worn_usage')) {
+          return [
+            {
+              'name': changed ? 'Yeni kazak' : 'Eski kazak',
+              'wearCount': 0,
+              'lastWornDay': null,
+            },
+          ];
+        }
+        return [
+          {
+            'id': 11,
+            'outfitId': 21,
+            'date': today,
+            'isWorn': 0,
+            'outfitName': changed ? 'Yeni kombin' : 'Eski kombin',
+          },
+        ];
+      },
+    );
+
+    Future<void> selectTab(int index) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: IndexedStack(
+            index: index,
+            children: [const SizedBox(), CalendarScreen(userId: 7)],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await selectTab(1);
+    await tester.tap(find.text('Dolap Dedektifi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eski kombin'), findsOneWidget);
+    await selectTab(0);
+    changed = true;
+    await selectTab(1);
+    expect(find.text('Yeni kombin'), findsOneWidget);
+    expect(find.text('Eski kombin'), findsNothing);
+    await tester.tap(find.text('Hiç giyilmemiş kıyafetler'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yeni kazak'), findsOneWidget);
+  });
+
   testWidgets('Bugünkü kombin giyildi olarak işaretlenebilir', (tester) async {
     final today = DateTime.now().toIso8601String().split('T').first;
     var isWorn = 0;
@@ -206,7 +351,7 @@ void main() {
         expect(call.method, 'update');
         final arguments = call.arguments as Map<Object?, Object?>;
         expect(arguments['sql'], contains('UPDATE calendar_entries'));
-        expect(arguments['arguments'], [1, 11, 0, 0, today, 7]);
+        expect(arguments['arguments'], [1, 11, 21, today, 0, 0, today, 7]);
         isWorn = 1;
         return 1;
       },
