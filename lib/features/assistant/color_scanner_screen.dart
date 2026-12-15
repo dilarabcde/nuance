@@ -92,6 +92,12 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
         INNER JOIN outfit_items ON outfit_items.outfitId = outfits.id
         INNER JOIN clothes ON clothes.id = outfit_items.clothingId
         WHERE outfits.userId = ? AND clothes.userId = ?
+          AND NOT EXISTS (
+            SELECT 1 FROM outfit_items AS linked
+            LEFT JOIN clothes AS piece ON piece.id = linked.clothingId
+            WHERE linked.outfitId = outfits.id
+              AND (piece.id IS NULL OR piece.userId <> outfits.userId)
+          )
         ORDER BY outfits.createdAt DESC, outfits.id DESC
         ''',
         [widget.userId, widget.userId],
@@ -269,7 +275,13 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
         .whereType<int>()
         .toSet();
     return _savedOutfits
-        .where((outfit) => outfit.colorIds.any(compatibleIds.contains))
+        .where(
+          (outfit) => _outfitSuggester.matchesSaved(
+            outfitColors: outfit.colorIds,
+            compatibleColors: compatibleIds,
+            scanCount: _scannedColors.length,
+          ),
+        )
         .toList(growable: false);
   }
 
@@ -546,7 +558,7 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
               leading: const Icon(Icons.style_outlined),
               title: Text(outfit.name),
               subtitle: Text(
-                '${outfit.colorIds.where((id) => compatibleColors.any((color) => color.id == id)).length} uyumlu parça',
+                '${outfit.colorIds.where((id) => compatibleColors.any((color) => color.id == id)).length} uyumlu renk',
               ),
             ),
           const SizedBox(height: 20),

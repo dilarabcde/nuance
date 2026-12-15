@@ -12,6 +12,8 @@ class SavedOutfit {
 }
 
 abstract class OutfitRepository {
+  Future<Map<int, String>> loadColorNames();
+
   Future<int> saveOutfit({
     required int userId,
     required String name,
@@ -44,6 +46,38 @@ class DatabaseOutfitRepository implements OutfitRepository {
   final Future<Database> Function() _databaseProvider;
 
   @override
+  Future<Map<int, String>> loadColorNames() async {
+    final database = await _databaseProvider();
+    final rows = await database.query(
+      'colors',
+      columns: ['id', 'name'],
+      orderBy: 'id',
+    );
+    return {for (final row in rows) row['id'] as int: row['name'] as String};
+  }
+
+  Future<void> _verifyOwnership(
+    Transaction transaction,
+    int userId,
+    List<Clothing> clothes,
+  ) async {
+    final ids = clothes.map((item) => item.id!).toSet();
+    if (ids.length != clothes.length) {
+      throw ArgumentError('Aynı kıyafet iki kez seçilemez.');
+    }
+    final placeholders = List.filled(ids.length, '?').join(', ');
+    final owned = await transaction.query(
+      'clothes',
+      columns: ['id'],
+      where: 'userId = ? AND id IN ($placeholders)',
+      whereArgs: [userId, ...ids],
+    );
+    if (owned.length != ids.length) {
+      throw StateError('Seçilen kıyafetlerden biri gardırobunda bulunamadı.');
+    }
+  }
+
+  @override
   Future<int> saveOutfit({
     required int userId,
     required String name,
@@ -65,6 +99,7 @@ class DatabaseOutfitRepository implements OutfitRepository {
 
     final database = await _databaseProvider();
     return database.transaction((transaction) async {
+      await _verifyOwnership(transaction, userId, clothes);
       final outfitId = await transaction.insert('outfits', {
         'userId': userId,
         'name': outfitName,
@@ -102,9 +137,16 @@ class DatabaseOutfitRepository implements OutfitRepository {
         FROM outfit_items oi
         INNER JOIN clothes c ON c.id = oi.clothingId
         WHERE oi.outfitId = ? AND c.userId = ?
+          AND NOT EXISTS (
+            SELECT 1 FROM outfit_items AS linked
+            LEFT JOIN clothes AS piece ON piece.id = linked.clothingId
+            WHERE linked.outfitId = oi.outfitId
+              AND (piece.id IS NULL OR piece.userId <> c.userId)
+          )
         ''',
         [outfit.id, userId],
       );
+      if (clothingRows.isEmpty) continue;
       savedOutfits.add(
         SavedOutfit(
           outfit: outfit,
@@ -157,6 +199,20 @@ class DatabaseOutfitRepository implements OutfitRepository {
 
     final database = await _databaseProvider();
     await database.transaction((transaction) async {
+      await _verifyOwnership(transaction, userId, clothes);
+      // Aynı işlem içinde kontrol ederek geçmişin parça listesini koru.
+      final worn = await transaction.query(
+        'calendar_entries',
+        columns: ['id'],
+        where: 'outfitId = ? AND isWorn = 1 AND outfitId IN (SELECT id FROM outfits WHERE userId = ?)',
+        whereArgs: [outfitId, userId],
+        limit: 1,
+      );
+      if (worn.isNotEmpty) {
+        throw StateError(
+          'Giyilmiş bir kombin düzenlenemez. Değişiklikleri yeni bir kombin olarak kaydet.',
+        );
+      }
       final updatedRows = await transaction.update(
         'outfits',
         {'name': outfitName},
