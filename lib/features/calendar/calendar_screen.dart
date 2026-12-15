@@ -8,6 +8,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/models/calendar_entry.dart';
 import 'outfit_refresh_dialog.dart';
+import 'services/worn_outfit.dart';
 import 'wardrobe_detective.dart';
 
 enum _EntryAction { move, replace, toggleWorn, refresh, delete }
@@ -77,8 +78,12 @@ class _CalendarBodyState extends State<_CalendarBody> {
 
   Future<Map<String, List<_ScheduledOutfit>>> _loadMonth(DateTime day) async {
     final database = await DatabaseHelper.instance.database;
-    final start = DateTime(day.year, day.month);
-    final end = DateTime(day.year, day.month + 1);
+    // Takvim, ayın iki ucunda komşu ayların günlerini de gösterir.
+    // Sorgunun üst sınırı hariç olduğu için bitiş sonraki pazartesidir.
+    final first = DateTime(day.year, day.month);
+    final last = DateTime(day.year, day.month + 1, 0);
+    final start = DateTime(day.year, day.month, 2 - first.weekday);
+    final end = DateTime(day.year, day.month + 1, 8 - last.weekday);
     final rows = await database.rawQuery(
       '''
       SELECT calendar_entries.*, outfits.name AS outfitName
@@ -126,6 +131,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
       JOIN outfits ON outfits.id = calendar_entries.outfitId
       WHERE outfits.id = ? AND outfits.userId = ?
         AND calendar_entries.isWorn = 1
+        AND $validOutfitParts
         AND substr(calendar_entries.date, 1, 10) >= ?
         AND substr(calendar_entries.date, 1, 10) < ?
         AND substr(calendar_entries.date, 1, 10) <= ?
@@ -174,7 +180,9 @@ class _CalendarBodyState extends State<_CalendarBody> {
     final outfits = await database.query(
       'outfits',
       columns: ['id', 'name'],
-      where: excludeId == null ? 'userId = ?' : 'userId = ? AND id <> ?',
+      where:
+          'userId = ? AND $validOutfitParts'
+          "${excludeId == null ? '' : ' AND id <> ?'}",
       whereArgs: [widget.userId, ?excludeId],
       orderBy: 'name, id',
     );
@@ -182,7 +190,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
     if (outfits.isEmpty) {
       _showMessage(
         excludeId == null
-            ? 'Takvime eklemek için önce bir kombin kaydet.'
+            ? 'Takvime eklenebilecek geçerli bir kombin bulunamadı.'
             : 'Seçebileceğin başka bir kayıtlı kombin yok.',
       );
       return null;
@@ -219,7 +227,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
           '''
           INSERT INTO calendar_entries (outfitId, date)
           SELECT id, ? FROM outfits
-          WHERE id = ? AND userId = ?
+          WHERE id = ? AND userId = ? AND $validOutfitParts
             AND NOT EXISTS (
               SELECT 1 FROM calendar_entries
               WHERE outfitId = outfits.id AND substr(date, 1, 10) = ?
@@ -235,7 +243,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
         setState(() => _entries = _loadMonth(_focusedDay));
         _showMessage('Kombin takvime eklendi.');
       } else {
-        _showMessage('Kombin bulunamadı veya bu güne zaten eklendi.');
+        _showMessage('Kombin geçersiz veya bu güne zaten eklendi.');
       }
     } catch (_) {
       if (mounted) _showMessage('Kombin takvime eklenemedi. Tekrar dene.');
@@ -257,10 +265,14 @@ class _CalendarBodyState extends State<_CalendarBody> {
       final updated = await database.update(
         'calendar_entries',
         {'outfitId': outfitId},
-        where: '''
+        where:
+            '''
           id = ? AND outfitId = ? AND date = ? AND isWorn = 0
           AND outfitId IN (SELECT id FROM outfits WHERE userId = ?)
-          AND EXISTS (SELECT 1 FROM outfits WHERE id = ? AND userId = ?)
+          AND EXISTS (
+            SELECT 1 FROM outfits
+            WHERE id = ? AND userId = ? AND $validOutfitParts
+          )
           AND NOT EXISTS (
             SELECT 1 FROM calendar_entries AS other
             WHERE other.outfitId = ? AND other.id <> calendar_entries.id
@@ -316,9 +328,12 @@ class _CalendarBodyState extends State<_CalendarBody> {
       final updated = await database.update(
         'calendar_entries',
         {'date': date},
-        where: '''
+        where:
+            '''
           id = ? AND outfitId = ? AND date = ? AND isWorn = ?
-          AND outfitId IN (SELECT id FROM outfits WHERE userId = ?)
+          AND outfitId IN (
+            SELECT id FROM outfits WHERE userId = ? AND $validOutfitParts
+          )
           AND NOT EXISTS (
             SELECT 1 FROM calendar_entries AS other
             WHERE other.outfitId = calendar_entries.outfitId
@@ -357,10 +372,14 @@ class _CalendarBodyState extends State<_CalendarBody> {
       final updated = await database.update(
         'calendar_entries',
         {'isWorn': entry.isWorn ? 0 : 1},
-        where: '''
+        where:
+            '''
           id = ? AND outfitId = ? AND date = ? AND isWorn = ?
           AND (? = 1 OR substr(date, 1, 10) <= ?)
-          AND outfitId IN (SELECT id FROM outfits WHERE userId = ?)
+          AND outfitId IN (
+            SELECT id FROM outfits WHERE userId = ?
+              AND (calendar_entries.isWorn = 1 OR ($validOutfitParts))
+          )
           ''',
         whereArgs: [
           entry.id,
@@ -444,6 +463,8 @@ class _CalendarBodyState extends State<_CalendarBody> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return FutureBuilder<Map<String, List<_ScheduledOutfit>>>(
       future: _entries,
       builder: (context, snapshot) {
@@ -464,6 +485,25 @@ class _CalendarBodyState extends State<_CalendarBody> {
                 focusedDay: _focusedDay,
                 startingDayOfWeek: StartingDayOfWeek.monday,
                 daysOfWeekHeight: 28,
+                calendarStyle: CalendarStyle(
+                  selectedDecoration: BoxDecoration(
+                    color: colors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  selectedTextStyle: TextStyle(color: colors.onPrimary),
+                  todayDecoration: BoxDecoration(
+                    border: Border.all(color: colors.primary, width: 2),
+                    shape: BoxShape.circle,
+                  ),
+                  todayTextStyle: TextStyle(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  markerDecoration: BoxDecoration(
+                    color: colors.tertiary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
                 selectedDayPredicate: (day) => isSameDay(day, _selectedDay),
                 eventLoader: (day) => byDay[_dateKey(day)] ?? [],
                 onDaySelected: (selected, focused) =>
@@ -487,14 +527,24 @@ class _CalendarBodyState extends State<_CalendarBody> {
               ),
             ),
             const Divider(),
-            ListTile(
-              title: Text(
-                '${_selectedDay.day} ${_months[_selectedDay.month - 1]}',
-              ),
-              trailing: TextButton.icon(
-                onPressed: _saving ? null : _planOutfit,
-                icon: const Icon(Icons.add),
-                label: const Text('Kombin ekle'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    '${_selectedDay.day} ${_months[_selectedDay.month - 1]}',
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _planOutfit,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Kombin ekle'),
+                  ),
+                ],
               ),
             ),
             if (!ready)
@@ -513,6 +563,12 @@ class _CalendarBodyState extends State<_CalendarBody> {
             else
               for (final item in selectedEntries)
                 ListTile(
+                  leading: Icon(
+                    item.entry.isWorn
+                        ? Icons.check_circle_outline
+                        : Icons.schedule,
+                    color: item.entry.isWorn ? colors.primary : colors.tertiary,
+                  ),
                   title: Text(item.name),
                   subtitle: Text(item.entry.isWorn ? 'Giyildi' : 'Planlandı'),
                   trailing: PopupMenuButton<_EntryAction>(

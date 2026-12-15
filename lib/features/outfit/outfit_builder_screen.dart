@@ -135,14 +135,36 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       wardrobeClothes: widget.clothes,
     );
     if (suggestions.isEmpty) {
+      final selection = List<Clothing>.of(_selectedClothes);
+      late final Map<int, String> names;
+      try {
+        names = await widget.repository.loadColorNames();
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Renkler yüklenemedi. Tekrar dene.')),
+          );
+        }
+        return;
+      }
+      if (!mounted ||
+          selection.length != _selectedClothes.length ||
+          !selection.every(_selectedClothes.contains)) {
+        return;
+      }
       final shoppingSuggestion = assistant.suggestShopping(
-        selectedClothes: _selectedClothes,
+        userId: widget.userId,
+        selectedClothes: selection,
+        wardrobeClothes: widget.clothes,
+        colorNames: names,
       );
       if (shoppingSuggestion != null) {
         await _showShoppingSuggestion(shoppingSuggestion);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Uygun parça önerisi oluşturulamadı.')),
+          const SnackBar(
+            content: Text('Ortak renk veya eksik kategori bulunamadı.'),
+          ),
         );
       }
       return;
@@ -195,8 +217,8 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Gardıropta uygun parça bulunamadı'),
         content: Text(
-          '${shoppingSuggestion.category} için uygun renklerde '
-          'alışveriş araması oluşturulabilir.',
+          '${shoppingSuggestion.searchQuery}\n'
+          'Gardırobundaki parçalarla ${shoppingSuggestion.wardrobeContribution} farklı kombin oluşturabilirsin.',
         ),
         actions: [
           TextButton(
@@ -337,9 +359,13 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Kombin güncellenemedi: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is StateError ? error.message : 'Kombin güncellenemedi.',
+          ),
+        ),
+      );
     }
   }
 

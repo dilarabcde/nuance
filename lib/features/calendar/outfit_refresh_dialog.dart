@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/database_helper.dart';
+import 'services/worn_outfit.dart';
 import 'wardrobe_detective.dart';
 
 typedef _Replacement = ({String outgoing, String incoming});
@@ -38,9 +39,7 @@ class _OutfitRefreshDialogState extends State<OutfitRefreshDialog> {
         JOIN outfits ON outfits.id = calendar_entries.outfitId
         JOIN outfit_items ON outfit_items.outfitId = outfits.id
         JOIN clothes ON clothes.id = outfit_items.clothingId
-        WHERE calendar_entries.id = ? AND outfits.userId = ?
-          AND calendar_entries.isWorn = 1
-          AND substr(calendar_entries.date, 1, 10) <= ?
+        WHERE calendar_entries.id = ? AND $wornOutfitCondition
       ),
       last_worn AS (
         SELECT outfit_items.clothingId,
@@ -48,8 +47,7 @@ class _OutfitRefreshDialogState extends State<OutfitRefreshDialog> {
         FROM calendar_entries
         JOIN outfits ON outfits.id = calendar_entries.outfitId
         JOIN outfit_items ON outfit_items.outfitId = outfits.id
-        WHERE outfits.userId = ? AND calendar_entries.isWorn = 1
-          AND substr(calendar_entries.date, 1, 10) <= ?
+        WHERE $wornOutfitCondition
         GROUP BY outfit_items.clothingId
       )
       SELECT outgoing.name AS outgoingName, candidate.name AS incomingName
@@ -57,9 +55,6 @@ class _OutfitRefreshDialogState extends State<OutfitRefreshDialog> {
       JOIN clothes AS candidate ON candidate.category = outgoing.category
       LEFT JOIN last_worn ON last_worn.clothingId = candidate.id
       WHERE candidate.userId = ?
-        AND NOT EXISTS (
-          SELECT 1 FROM original_parts WHERE userId <> candidate.userId
-        )
         AND NOT EXISTS (
           SELECT 1 FROM original_parts WHERE id = candidate.id
         )

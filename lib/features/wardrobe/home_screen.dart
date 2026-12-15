@@ -19,9 +19,27 @@ class HomeScreen extends StatelessWidget {
     final currentUserId = userId;
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Nuance',
-          style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 2.5),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: CustomPaint(
+                  size: Size.square(32),
+                  painter: _NuanceMark(),
+                ),
+              ),
+              SizedBox(width: 10),
+              Text(
+                'Nuance',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 2.5,
+                ),
+              ),
+            ],
+          ),
         ),
         centerTitle: true,
       ),
@@ -59,7 +77,7 @@ class _WardrobeListState extends State<_WardrobeList> {
       ''',
       [widget.userId],
     );
-    return rows
+    final items = rows
         .map(
           (row) => (
             clothing: Clothing.fromMap(row),
@@ -67,6 +85,14 @@ class _WardrobeListState extends State<_WardrobeList> {
           ),
         )
         .toList();
+    // Son parçası silinen veya düzenlenen filtre artık seçilemez.
+    if (!items.any((item) => item.clothing.category == _category)) {
+      _category = null;
+    }
+    if (!items.any((item) => item.colorName == _color)) {
+      _color = null;
+    }
+    return items;
   }
 
   Future<void> _showClothingDetails(_WardrobeItem item) {
@@ -116,8 +142,10 @@ class _WardrobeListState extends State<_WardrobeList> {
     );
     if (!mounted || saved != true) return;
     setState(() {
-      _category = null;
-      _color = null;
+      if (clothing == null) {
+        _category = null;
+        _color = null;
+      }
       _items = _loadItems();
     });
   }
@@ -158,8 +186,6 @@ class _WardrobeListState extends State<_WardrobeList> {
       if (!mounted) return;
       if (deleted == 1) {
         setState(() {
-          _category = null;
-          _color = null;
           _items = _loadItems();
         });
         message = 'Kıyafet silindi.';
@@ -250,33 +276,46 @@ class _WardrobeListState extends State<_WardrobeList> {
                       key: ValueKey((_items, widget)),
                       userId: widget.userId,
                     ),
-                    FilledButton.icon(
-                      onPressed: _openClothingForm,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Kıyafet ekle'),
-                    ),
-                    if (items.isNotEmpty)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _filter(
-                              'Tüm kategoriler',
-                              _category,
-                              categories,
-                              (value) => setState(() => _category = value),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: _filter(
-                              'Tüm renkler',
-                              _color,
-                              colors,
-                              (value) => setState(() => _color = value),
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _openClothingForm,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Kıyafet ekle'),
                       ),
+                    ),
+                    if (items.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final category = _filter(
+                            'Tüm kategoriler',
+                            _category,
+                            categories,
+                            (value) => setState(() => _category = value),
+                          );
+                          final color = _filter(
+                            'Tüm renkler',
+                            _color,
+                            colors,
+                            (value) => setState(() => _color = value),
+                          );
+                          final scale = MediaQuery.textScalerOf(context)
+                              .scale(16);
+                          if (constraints.maxWidth < 21 * scale) {
+                            return Column(children: [category, color]);
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: category),
+                              const SizedBox(width: 16),
+                              Expanded(child: color),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -335,4 +374,39 @@ class _WardrobeListState extends State<_WardrobeList> {
       },
     );
   }
+}
+
+// Askının ortasındaki N, Nuance yazısıyla birlikte kullanılır.
+class _NuanceMark extends CustomPainter {
+  const _NuanceMark();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final hanger = Path()
+      ..moveTo(13, 5)
+      ..cubicTo(13, 0, 21, 1, 19, 6)
+      ..lineTo(16, 9)
+      ..lineTo(16, 11)
+      ..lineTo(30, 21)
+      ..quadraticBezierTo(32, 24, 28, 24)
+      ..lineTo(24, 24)
+      ..moveTo(16, 11)
+      ..lineTo(2, 21)
+      ..quadraticBezierTo(0, 24, 4, 24)
+      ..lineTo(8, 24)
+      ..moveTo(12, 30)
+      ..lineTo(12, 19)
+      ..lineTo(20, 30)
+      ..lineTo(20, 19);
+    canvas.drawPath(hanger, stroke);
+  }
+
+  @override
+  bool shouldRepaint(_NuanceMark oldDelegate) => false;
 }

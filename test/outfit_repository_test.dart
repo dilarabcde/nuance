@@ -127,7 +127,13 @@ void main() {
   });
 
   test('kombin adını ve kıyafetlerini günceller', () async {
-    final database = FakeDatabase(updateCount: 1, deleteCount: 1);
+    final database = FakeDatabase(
+      updateCount: 1,
+      deleteCount: 1,
+      calendarRows: [
+        {'isWorn': 0},
+      ],
+    );
     final repository = DatabaseOutfitRepository(
       databaseProvider: () async => database,
     );
@@ -146,6 +152,57 @@ void main() {
     expect(transaction.insertedRows.first['table'], 'outfit_items');
     expect(transaction.insertedRows.first['values']['clothingId'], 2);
   });
+
+  test('Giyilen kombinin adı ve parçaları korunur', () async {
+    final db = FakeDatabase(
+      updateCount: 1,
+      calendarRows: [
+        {'isWorn': 1},
+      ],
+    );
+    final repository = DatabaseOutfitRepository(
+      databaseProvider: () async => db,
+    );
+    await expectLater(
+      repository.updateOutfit(
+        userId: 10,
+        outfitId: 1,
+        name: 'Yeni',
+        clothes: [clothing(id: 2, userId: 10)],
+      ),
+      throwsStateError,
+    );
+    expect(db.lastTransaction!.updatedValues, isNull);
+    expect(db.lastTransaction!.deletedTable, isNull);
+    expect(db.insertedRows, isEmpty);
+  });
+
+  test(
+    'Nesnede sahibi doğru görünen ama dolapta olmayan parça yazılamaz',
+    () async {
+      final db = FakeDatabase(updateCount: 1);
+      final repository = DatabaseOutfitRepository(
+        databaseProvider: () async => db,
+      );
+      final items = [clothing(id: 1, userId: 10), clothing(id: 99, userId: 10)];
+      await expectLater(
+        repository.saveOutfit(userId: 10, name: 'Yeni', clothes: items),
+        throwsStateError,
+      );
+      await expectLater(
+        repository.updateOutfit(
+          userId: 10,
+          outfitId: 1,
+          name: 'Yeni',
+          clothes: items,
+        ),
+        throwsStateError,
+      );
+      expect(db.lastTransaction!.updatedValues, isNull);
+      expect(db.lastTransaction!.deletedTable, isNull);
+      expect(db.insertedRows, isEmpty);
+    },
+  );
 
   test('takvim kaydı olmayan kombini siler', () async {
     final database = FakeDatabase(deleteCount: 1);
@@ -329,6 +386,18 @@ class FakeTransaction implements Transaction {
     int? limit,
     int? offset,
   }) async {
+    if (table == 'clothes') {
+      expect(where, startsWith('userId = ? AND id IN ('));
+      expect(whereArgs!.first, 10);
+      return [
+        for (final id in whereArgs.skip(1))
+          if (id == 1 || id == 2) {'id': id},
+      ];
+    }
+    if (where!.contains('isWorn = 1')) {
+      expect(whereArgs, [1, 10]);
+      return calendarRows.where((row) => row['isWorn'] == 1).toList();
+    }
     return calendarRows;
   }
 

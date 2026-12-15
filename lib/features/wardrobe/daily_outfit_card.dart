@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/database_helper.dart';
-
-typedef _DailyOutfit = ({String name, List<String> pieces});
+import 'services/daily_outfit.dart';
 
 class DailyOutfitCard extends StatefulWidget {
   const DailyOutfitCard({super.key, required this.userId});
@@ -16,15 +15,23 @@ class DailyOutfitCard extends StatefulWidget {
 class _DailyOutfitCardState extends State<DailyOutfitCard> {
   late var _outfit = _loadOutfit();
 
-  Future<_DailyOutfit?> _loadOutfit() async {
+  Future<DailyOutfit?> _loadOutfit() async {
     final database = await DatabaseHelper.instance.database;
+    final now = DateTime.now();
     final rows = await database.rawQuery(
       '''
       SELECT outfits.id AS outfitId, outfits.name AS outfitName,
-             clothes.name AS clothingName
+             clothes.name AS clothingName, clothes.season,
+             history.lastWornDay
       FROM outfits
       JOIN outfit_items ON outfit_items.outfitId = outfits.id
       JOIN clothes ON clothes.id = outfit_items.clothingId
+      LEFT JOIN (
+        SELECT outfitId, MAX(substr(date, 1, 10)) AS lastWornDay
+        FROM calendar_entries
+        WHERE isWorn = 1 AND substr(date, 1, 10) <= ?
+        GROUP BY outfitId
+      ) AS history ON history.outfitId = outfits.id
       WHERE outfits.userId = ?
         AND NOT EXISTS (
           SELECT 1 FROM outfit_items AS linked
@@ -34,31 +41,14 @@ class _DailyOutfitCardState extends State<DailyOutfitCard> {
         )
       ORDER BY outfits.id, outfit_items.id
       ''',
-      [widget.userId],
+      [now.toIso8601String().split('T').first, widget.userId],
     );
-    if (rows.isEmpty) return null;
-
-    final outfits = <int, _DailyOutfit>{};
-    for (final row in rows) {
-      final outfit = outfits.putIfAbsent(
-        row['outfitId'] as int,
-        () => (name: row['outfitName'] as String, pieces: <String>[]),
-      );
-      outfit.pieces.add(row['clothingName'] as String);
-    }
-
-    final now = DateTime.now();
-    final dayIndex = DateTime.utc(
-      now.year,
-      now.month,
-      now.day,
-    ).difference(DateTime.utc(1970)).inDays;
-    return outfits.values.elementAt(dayIndex % outfits.length);
+    return selectDailyOutfit(rows, now);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<_DailyOutfit?>(
+    return FutureBuilder<DailyOutfit?>(
       future: _outfit,
       builder: (context, snapshot) {
         final outfit = snapshot.data;

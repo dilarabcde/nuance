@@ -307,7 +307,11 @@ void main() {
         home: OutfitBuilderScreen(
           userId: 10,
           clothes: clothes,
-          compatibilityRules: const [],
+          compatibilityRules: [
+            ColorCompatibility(colorId: 1, compatibleColorId: 2),
+            ColorCompatibility(colorId: 1, compatibleColorId: 3),
+            ColorCompatibility(colorId: 2, compatibleColorId: 3),
+          ],
           repository: FakeOutfitRepository(),
           launchSearch: (uri) async {
             launchedUri = uri;
@@ -322,11 +326,12 @@ void main() {
     await tester.tap(find.byType(CheckboxListTile).at(1));
     await tester.tap(find.text('Eksik parça öner'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('1 farklı kombin'), findsOneWidget);
     await tester.tap(find.text('Alışverişte ara'));
     await tester.pumpAndSettle();
 
     expect(launchedUri?.host, 'www.trendyol.com');
-    expect(launchedUri?.queryParameters['q'], 'ayakkabı uyumlu renk 1 2');
+    expect(launchedUri?.queryParameters['q'], 'Vizon ayakkabı');
   });
 
   testWidgets('kayıtlı kombini düzenler', (WidgetTester tester) async {
@@ -411,6 +416,9 @@ void main() {
 }
 
 class FakeOutfitRepository implements OutfitRepository {
+  @override
+  Future<Map<int, String>> loadColorNames() async => {3: 'Vizon'};
+
   FakeOutfitRepository({this.savedOutfits = const []});
 
   final List<SavedOutfit> savedOutfits;

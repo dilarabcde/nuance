@@ -15,13 +15,14 @@ class MissingPieceSuggestion {
 class ShoppingSuggestion {
   const ShoppingSuggestion({
     required this.category,
-    required this.compatibleColorIds,
-    required this.searchQuery,
+    required this.colorName,
+    required this.wardrobeContribution,
   });
 
   final String category;
-  final List<int> compatibleColorIds;
-  final String searchQuery;
+  final String colorName;
+  final int wardrobeContribution;
+  String get searchQuery => '$colorName $category';
 }
 
 class MissingPieceAssistant {
@@ -82,9 +83,13 @@ class MissingPieceAssistant {
   }
 
   ShoppingSuggestion? suggestShopping({
+    required int userId,
     required List<Clothing> selectedClothes,
+    required List<Clothing> wardrobeClothes,
+    required Map<int, String> colorNames,
   }) {
-    if (selectedClothes.isEmpty) {
+    if (selectedClothes.isEmpty ||
+        selectedClothes.any((item) => item.userId != userId)) {
       return null;
     }
 
@@ -96,16 +101,40 @@ class MissingPieceAssistant {
       return null;
     }
 
-    final compatibleColorIds =
-        selectedClothes.map((clothing) => clothing.colorId).toSet().toList()
-          ..sort();
-    final searchQuery =
-        '$missingCategory uyumlu renk ${compatibleColorIds.join(" ")}';
-    return ShoppingSuggestion(
-      category: missingCategory,
-      compatibleColorIds: compatibleColorIds,
-      searchQuery: searchQuery,
-    );
+    final owned = wardrobeClothes
+        .where((item) => item.userId == userId)
+        .toList();
+    final selectedColors = selectedClothes.map((item) => item.colorId).toSet();
+    ShoppingSuggestion? best;
+    for (final color in colorNames.entries) {
+      final matchesAll = selectedColors.every(
+        (id) => compatibilityRules.any(
+          (rule) => rule.colorId == id && rule.compatibleColorId == color.key,
+        ),
+      );
+      if (!matchesAll) continue;
+
+      // Yalnızca hesaplama için kullanılır. Gardıroba kayıt eklenmez.
+      final candidate = Clothing(
+        userId: userId,
+        name: color.value,
+        category: missingCategory,
+        colorId: color.key,
+        imagePath: '',
+        season: '',
+        style: '',
+        createdAt: '',
+      );
+      final count = _countCandidateCombinations(candidate, owned);
+      if (best == null || count > best.wardrobeContribution) {
+        best = ShoppingSuggestion(
+          category: missingCategory,
+          colorName: color.value,
+          wardrobeContribution: count,
+        );
+      }
+    }
+    return best;
   }
 
   String? _firstMissingCategory(Set<String> selectedCategories) {

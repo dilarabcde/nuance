@@ -86,4 +86,87 @@ void main() {
 
     expect(result, isEmpty);
   });
+
+  test('Çoklu taramada kayıtlı kombinin her rengi ortak olmalı', () {
+    for (final scans in [2, 3]) {
+      expect(
+        suggester.matchesSaved(
+          outfitColors: [3, 4],
+          compatibleColors: {3},
+          scanCount: scans,
+        ),
+        isFalse,
+      );
+      expect(
+        suggester.matchesSaved(
+          outfitColors: [3, 4],
+          compatibleColors: {3, 4},
+          scanCount: scans,
+        ),
+        isTrue,
+      );
+      expect(
+        suggester.matchesSaved(
+          outfitColors: [],
+          compatibleColors: {},
+          scanCount: scans,
+        ),
+        isFalse,
+      );
+    }
+  });
+
+  test(
+    'İki ve üç taramada yalnızca ortak renkteki parçalardan öneri oluşturulur',
+    () {
+      final items = [
+        clothing(
+          id: 1,
+          userId: 7,
+          name: 'Elbise',
+          category: 'Elbise',
+          colorId: 3,
+        ),
+        clothing(
+          id: 2,
+          userId: 7,
+          name: 'Ayakkabı',
+          category: 'Ayakkabı',
+          colorId: 4,
+        ),
+        clothing(
+          id: 3,
+          userId: 7,
+          name: 'Diğer',
+          category: 'Elbise',
+          colorId: 1,
+        ),
+      ];
+      for (final scans in [
+        [1, 2],
+        [1, 2, 5],
+      ]) {
+        final result = suggester.suggest(
+          userId: 7,
+          clothes: items,
+          scannedColorIds: scans,
+          compatibleColorIds: [3],
+          compatibilityRules: [
+            ColorCompatibility(colorId: 3, compatibleColorId: 4),
+          ],
+        );
+        expect(result.single.clothes.single.id, 1);
+        expect(
+          suggester.suggest(
+            userId: 7,
+            clothes: items,
+            scannedColorIds: scans,
+            compatibleColorIds: [],
+            compatibilityRules: [],
+          ),
+          isEmpty,
+        );
+      }
+    },
+  );
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/database_helper.dart';
+import 'services/worn_outfit.dart';
 
 const wardrobeInactivityDays = 30;
 
@@ -33,8 +34,7 @@ class _WardrobeDetectiveState extends State<WardrobeDetective> {
         FROM calendar_entries
         JOIN outfits ON outfits.id = calendar_entries.outfitId
         JOIN outfit_items ON outfit_items.outfitId = outfits.id
-        WHERE outfits.userId = ? AND calendar_entries.isWorn = 1
-          AND substr(calendar_entries.date, 1, 10) <= ?
+        WHERE $wornOutfitCondition
         GROUP BY outfit_items.clothingId
       )
       SELECT clothes.name, COALESCE(worn_usage.wearCount, 0) AS wearCount,

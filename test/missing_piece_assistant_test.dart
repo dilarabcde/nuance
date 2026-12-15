@@ -70,17 +70,51 @@ void main() {
     expect(suggestions, isEmpty);
   });
 
-  test('gardıropta parça yoksa alışveriş önerisi oluşturur', () {
-    final assistant = MissingPieceAssistant(compatibilityRules: const []);
-    final suggestion = assistant.suggestShopping(
-      selectedClothes: [
-        clothing(id: 1, userId: 10, category: 'Üst giyim', colorId: 1),
-        clothing(id: 2, userId: 10, category: 'Alt giyim', colorId: 2),
+  test('Ortak renk yoksa alışveriş önerilmez', () {
+    const assistant = MissingPieceAssistant(compatibilityRules: []);
+    expect(
+      assistant.suggestShopping(
+        userId: 10,
+        selectedClothes: [
+          clothing(id: 1, userId: 10, category: 'Üst giyim', colorId: 1),
+        ],
+        wardrobeClothes: [],
+        colorNames: {1: 'Beyaz'},
+      ),
+      isNull,
+    );
+  });
+
+  test('Ortak renklerden en çok kombin oluşturanı seçer ve başka kullanıcıyı saymaz', () {
+    final items = [
+      clothing(id: 1, userId: 10, category: 'Üst giyim', colorId: 1),
+      clothing(id: 2, userId: 10, category: 'Alt giyim', colorId: 2),
+    ];
+    final assistant = MissingPieceAssistant(
+      compatibilityRules: [
+        for (final pair in [
+          (1, 2),
+          (1, 3),
+          (2, 3),
+          (1, 4),
+          (2, 4),
+          (1, 5),
+          (4, 5),
+        ])
+          ColorCompatibility(colorId: pair.$1, compatibleColorId: pair.$2),
       ],
     );
-
-    expect(suggestion?.category, 'ayakkabı');
-    expect(suggestion?.compatibleColorIds, [1, 2]);
-    expect(suggestion?.searchQuery, 'ayakkabı uyumlu renk 1 2');
+    final suggestion = assistant.suggestShopping(
+      userId: 10,
+      selectedClothes: items,
+      wardrobeClothes: [
+        ...items,
+        clothing(id: 3, userId: 10, category: 'Alt giyim', colorId: 5),
+        clothing(id: 4, userId: 99, category: 'Alt giyim', colorId: 2),
+      ],
+      colorNames: {3: 'Gri', 4: 'Vizon', 5: 'Mavi'},
+    );
+    expect(suggestion?.searchQuery, 'Vizon ayakkabı');
+    expect(suggestion?.wardrobeContribution, 2);
   });
 }

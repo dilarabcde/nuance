@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nuance/core/theme/app_theme.dart';
 import 'package:nuance/features/calendar/calendar_screen.dart';
 import 'package:nuance/features/wardrobe/home_screen.dart';
 import 'package:sqflite/sqflite.dart';
@@ -67,11 +68,65 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   databaseFactory = databaseFactorySqflitePlugin;
 
+  testWidgets('Dar ekranda filtreler ve takvim işlemleri erişilebilir', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    _mockSqlite(
+      query: (sql, values) {
+        if (sql.contains('FROM clothes')) {
+          return [
+            _clothing(
+              id: 1,
+              name: 'Beyaz gömlek',
+              category: 'Üst giyim',
+              colorId: 1,
+              colorName: 'Beyaz',
+            ),
+          ];
+        }
+        return [];
+      },
+    );
+    Future<void> showScreen(Widget screen) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 740),
+              textScaler: TextScaler.linear(1.3),
+            ),
+            child: screen,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await showScreen(const HomeScreen(userId: 7));
+    final category = tester.getTopLeft(find.text('Tüm kategoriler'));
+    final color = tester.getTopLeft(find.text('Tüm renkler'));
+    expect(color.dy, greaterThan(category.dy));
+    expect(color.dx, category.dx);
+    await showScreen(const CalendarScreen(userId: 7));
+    final add = find.text('Kombin ekle');
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Takvime eklenebilecek geçerli bir kombin bulunamadı.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Kıyafet satırı ayrıntı penceresini açar', (tester) async {
     _mockSqlite(
       query: (sql, values) {
-        expect(values, [7]);
         if (sql.contains('AS outfitName')) return [];
+        expect(values, [7]);
         expect(sql, contains('clothes.userId = ?'));
         return [
           _clothing(
@@ -102,8 +157,8 @@ void main() {
   testWidgets('Kategori ve renk filtreleri birlikte uygulanır', (tester) async {
     _mockSqlite(
       query: (sql, values) {
-        expect(values, [7]);
         if (sql.contains('AS outfitName')) return [];
+        expect(values, [7]);
         return [
           _clothing(
             id: 1,
@@ -149,12 +204,75 @@ void main() {
     expect(find.text('3 kıyafet · 2 kategori'), findsOneWidget);
   });
 
+  testWidgets('Son beyaz parça silinince yalnızca renk filtresi temizlenir', (
+    tester,
+  ) async {
+    var deleted = false;
+    _mockSqlite(
+      query: (sql, values) {
+        if (sql.contains('AS outfitName')) return [];
+        return [
+          if (!deleted)
+            _clothing(
+              id: 1,
+              name: 'Beyaz gömlek',
+              category: 'Üst giyim',
+              colorId: 1,
+              colorName: 'Beyaz',
+            ),
+          _clothing(
+            id: 2,
+            name: 'Siyah kazak',
+            category: 'Üst giyim',
+            colorId: 2,
+            colorName: 'Siyah',
+          ),
+          _clothing(
+            id: 3,
+            name: 'Siyah etek',
+            category: 'Alt giyim',
+            colorId: 2,
+            colorName: 'Siyah',
+          ),
+        ];
+      },
+      write: (call) async {
+        final args = call.arguments as Map;
+        expect(args['sql'], contains('DELETE FROM clothes'));
+        expect(args['arguments'], [1, 7]);
+        deleted = true;
+        return 1;
+      },
+    );
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen(userId: 7)));
+    await tester.pumpAndSettle();
+    for (final (label, option) in [
+      ('Tüm kategoriler', 'Üst giyim'),
+      ('Tüm renkler', 'Beyaz'),
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(option).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip('Kıyafet işlemleri'));
+    await tester.pumpAndSettle();
+    for (var step = 0; step < 2; step++) {
+      await tester.tap(find.text('Sil'));
+      await tester.pumpAndSettle();
+    }
+    expect(deleted, isTrue);
+    expect(find.text('Tüm renkler'), findsOneWidget);
+    expect(find.text('Siyah kazak'), findsOneWidget);
+    expect(find.text('Siyah etek'), findsNothing);
+  });
+
   testWidgets('Silme onayından vazgeçince kıyafet korunur', (tester) async {
     var writes = 0;
     _mockSqlite(
       query: (sql, values) {
-        expect(values, [7]);
         if (sql.contains('AS outfitName')) return [];
+        expect(values, [7]);
         return [
           _clothing(
             id: 1,
@@ -189,13 +307,16 @@ void main() {
     var saved = false;
     _mockSqlite(
       query: (sql, values) {
-        expect(values, [7]);
-        if (!saved || !sql.contains('AS outfitName')) return [];
+        if (!sql.contains('AS outfitName')) return [];
+        expect(values, [DateTime.now().toIso8601String().split('T').first, 7]);
+        expect(sql, contains('WHERE isWorn = 1'));
+        if (!saved) return [];
         return [
           {
             'outfitId': 12,
             'outfitName': 'Yeni kombin',
             'clothingName': 'Kazak',
+            'season': 'Kış',
           },
         ];
       },
@@ -330,6 +451,31 @@ void main() {
     expect(find.text('Yeni kazak'), findsOneWidget);
   });
 
+  testWidgets('Takvim sorgusu görünen haftaların tamamını kapsar', (
+    tester,
+  ) async {
+    List<Object?>? range;
+    _mockSqlite(
+      query: (sql, values) {
+        if (sql.contains('AS outfitName')) range = values;
+        return [];
+      },
+    );
+    await tester.pumpWidget(const MaterialApp(home: CalendarScreen(userId: 7)));
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now();
+    final start = DateTime.parse(range![1] as String);
+    final end = DateTime.parse(range![2] as String);
+    expect(range!.first, 7);
+    expect(start.weekday, DateTime.monday);
+    expect(end.weekday, DateTime.monday);
+    expect(start.isAfter(DateTime(now.year, now.month)), isFalse);
+    expect(end.isAfter(DateTime(now.year, now.month + 1, 0)), isTrue);
+    expect(DateTime(start.year, start.month, start.day + 7).month, now.month);
+    expect(DateTime(end.year, end.month, end.day - 7).month, now.month);
+  });
+
   testWidgets('Bugünkü kombin giyildi olarak işaretlenebilir', (tester) async {
     final today = DateTime.now().toIso8601String().split('T').first;
     var isWorn = 0;
@@ -381,6 +527,7 @@ void main() {
     _mockSqlite(
       query: (sql, values) {
         if (sql.contains('AS wornDay')) {
+          expect(sql, contains('piece.userId <> outfits.userId'));
           expect(values.take(2), [21, 7]);
           return [
             {'wornDay': yesterdayKey},
@@ -418,6 +565,49 @@ void main() {
     expect(writes, 0);
   });
 
+  testWidgets('Giyim geçmişi yalnızca silme onayından sonra değişir', (
+    tester,
+  ) async {
+    final today = DateTime.now().toIso8601String().split('T').first;
+    var deleted = false;
+    _mockSqlite(
+      query: (sql, values) => [
+        if (!deleted)
+          {
+            'id': 11,
+            'outfitId': 21,
+            'date': today,
+            'isWorn': 1,
+            'outfitName': 'Geçmiş kombin',
+          },
+      ],
+      write: (call) async {
+        final args = call.arguments as Map;
+        expect(args['sql'], contains('DELETE FROM calendar_entries'));
+        expect(args['arguments'], [11, 21, today, 1, 7]);
+        deleted = true;
+        return 1;
+      },
+    );
+    await tester.pumpWidget(const MaterialApp(home: CalendarScreen(userId: 7)));
+    await tester.pumpAndSettle();
+    for (final action in ['Vazgeç', 'Sil']) {
+      final menu = find.byTooltip('Takvim kaydı işlemleri');
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('Kombini değiştir'), findsNothing);
+      await tester.tap(find.text('Kaydı sil'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('giyim geçmişinden'), findsOneWidget);
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(deleted, action == 'Sil');
+    }
+    expect(find.text('Geçmiş kombin'), findsNothing);
+    expect(find.text('Bu gün için kombin kaydı yok.'), findsOneWidget);
+  });
+
   testWidgets('Giyilmiş kombinde tek parça yenileme önerisi gösterilir', (
     tester,
   ) async {
@@ -425,7 +615,11 @@ void main() {
     _mockSqlite(
       query: (sql, values) {
         if (sql.contains('WITH original_parts')) {
-          expect(values.take(2), [11, 7]);
+          expect(values, [11, 7, today, 7, today, 7, today, 30]);
+          expect(
+            'piece.userId <> outfits.userId'.allMatches(sql),
+            hasLength(2),
+          );
           return [
             {'outgoingName': 'Siyah pantolon', 'incomingName': 'Bej pantolon'},
           ];
@@ -470,6 +664,7 @@ void main() {
             return [];
           }
           if (sql.contains('FROM outfits')) {
+            expect(sql, contains('piece.id IS NULL'));
             expect(values, [7, 21]);
             return [
               {'id': 22, 'name': 'Yeni kombin'},
@@ -531,6 +726,8 @@ void main() {
       query: (sql, values) {
         if (sql.contains('WITH worn_usage')) {
           expect(values, [7, today, 7]);
+          expect(sql, contains('piece.userId <> outfits.userId'));
+          expect(sql, contains('piece.id IS NULL'));
           return [
             {
               'name': 'Sık giyilen gömlek',
