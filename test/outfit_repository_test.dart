@@ -147,6 +147,29 @@ void main() {
     expect(transaction.insertedRows.first['values']['clothingId'], 2);
   });
 
+  test('takvim kaydı bulunan kombini düzenlemez', () async {
+    final database = FakeDatabase(
+      updateCount: 1,
+      calendarRows: [
+        {'id': 1, 'outfitId': 1},
+      ],
+    );
+    final repository = DatabaseOutfitRepository(
+      databaseProvider: () async => database,
+    );
+
+    await expectLater(
+      repository.updateOutfit(
+        userId: 10,
+        outfitId: 1,
+        name: 'Yeni isim',
+        clothes: [clothing(id: 2, userId: 10)],
+      ),
+      throwsStateError,
+    );
+    expect(database.lastTransaction!.updatedValues, isNull);
+  });
+
   test('takvim kaydı olmayan kombini siler', () async {
     final database = FakeDatabase(deleteCount: 1);
     final repository = DatabaseOutfitRepository(

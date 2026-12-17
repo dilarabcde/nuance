@@ -157,6 +157,19 @@ class DatabaseOutfitRepository implements OutfitRepository {
 
     final database = await _databaseProvider();
     await database.transaction((transaction) async {
+      final calendarRows = await transaction.query(
+        'calendar_entries',
+        where: 'outfitId = ?',
+        whereArgs: [outfitId],
+        limit: 1,
+      );
+      if (calendarRows.isNotEmpty) {
+        throw StateError(
+          'Takvim kaydı bulunan kombin düzenlenemez. '
+          'Geçmiş giyim bilgileri korunur.',
+        );
+      }
+
       final updatedRows = await transaction.update(
         'outfits',
         {'name': outfitName},

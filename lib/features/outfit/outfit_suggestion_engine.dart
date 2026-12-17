@@ -41,7 +41,6 @@ class OutfitSuggestionEngine {
     final tops = _clothesInCategory(userClothes, 'üst giyim');
     final bottoms = _clothesInCategory(userClothes, 'alt giyim');
     final dresses = _clothesInCategory(userClothes, 'elbise');
-    final shoes = _clothesInCategory(userClothes, 'ayakkabı');
     final suggestions = <OutfitSuggestion>[];
 
     for (final top in tops) {
@@ -50,40 +49,52 @@ class OutfitSuggestionEngine {
           continue;
         }
 
-        var combination = <Clothing>[top, bottom];
-        var score = _pairScore(top, bottom);
-        final compatibleShoes = shoes
-            .where((shoe) => _areCompatibleWithAll(shoe, combination))
-            .toList();
-
-        if (compatibleShoes.isNotEmpty) {
-          final shoe = _bestMatchingClothing(compatibleShoes, combination);
-          combination = [...combination, shoe];
-          score += _pairScore(top, shoe) + _pairScore(bottom, shoe);
-        }
-
-        suggestions.add(OutfitSuggestion(clothes: combination, score: score));
+        suggestions.add(_completeCombination([top, bottom], userClothes));
       }
     }
 
     for (final dress in dresses) {
-      var combination = <Clothing>[dress];
-      var score = 0;
-      final compatibleShoes = shoes
-          .where((shoe) => _areCompatibleWithAll(shoe, combination))
-          .toList();
-
-      if (compatibleShoes.isNotEmpty) {
-        final shoe = _bestMatchingClothing(compatibleShoes, combination);
-        combination = [...combination, shoe];
-        score += _pairScore(dress, shoe);
-      }
-
-      suggestions.add(OutfitSuggestion(clothes: combination, score: score));
+      suggestions.add(_completeCombination([dress], userClothes));
     }
 
     suggestions.sort((a, b) => b.score.compareTo(a.score));
     return suggestions.take(limit).toList();
+  }
+
+  OutfitSuggestion _completeCombination(
+    List<Clothing> baseClothes,
+    List<Clothing> wardrobe,
+  ) {
+    var combination = List<Clothing>.from(baseClothes);
+    var score = 0;
+    for (var firstIndex = 0; firstIndex < baseClothes.length; firstIndex++) {
+      for (
+        var secondIndex = firstIndex + 1;
+        secondIndex < baseClothes.length;
+        secondIndex++
+      ) {
+        score += _pairScore(baseClothes[firstIndex], baseClothes[secondIndex]);
+      }
+    }
+
+    // Complete the base outfit in a stable order. Each new item must match
+    // every item already selected, so color compatibility remains pairwise.
+    const optionalCategories = ['ayakkabı', 'dış giyim', 'çanta', 'aksesuar'];
+    for (final category in optionalCategories) {
+      final candidates = _clothesInCategory(wardrobe, category)
+          .where((item) => !combination.contains(item))
+          .where((item) => _areCompatibleWithAll(item, combination))
+          .toList();
+      if (candidates.isEmpty) {
+        continue;
+      }
+
+      final selected = _bestMatchingClothing(candidates, combination);
+      score += _scoreAgainstSelection(selected, combination);
+      combination = [...combination, selected];
+    }
+
+    return OutfitSuggestion(clothes: combination, score: score);
   }
 
   List<Clothing> _clothesInCategory(List<Clothing> clothes, String category) {
