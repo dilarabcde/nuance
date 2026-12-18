@@ -29,7 +29,7 @@ void main() {
     );
   }
 
-  test('uyumlu üst, alt ve ayakkabıdan öneri oluşturur', () {
+  test('uyumlu temel ve tamamlayıcı kategorileri öneriye ekler', () {
     final engine = OutfitSuggestionEngine(
       compatibilityRules: compatibilityRules,
     );
@@ -39,6 +39,9 @@ void main() {
         clothing(id: 1, userId: 10, category: 'Üst giyim', colorId: 1),
         clothing(id: 2, userId: 10, category: 'Alt giyim', colorId: 2),
         clothing(id: 3, userId: 10, category: 'Ayakkabı', colorId: 3),
+        clothing(id: 4, userId: 10, category: 'Dış giyim', colorId: 1),
+        clothing(id: 5, userId: 10, category: 'Çanta', colorId: 1),
+        clothing(id: 6, userId: 10, category: 'Aksesuar', colorId: 1),
       ],
     );
 
@@ -47,6 +50,9 @@ void main() {
       1,
       2,
       3,
+      4,
+      5,
+      6,
     ]);
   });
 

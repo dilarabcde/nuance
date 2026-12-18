@@ -179,6 +179,42 @@ void main() {
     expect(find.text('Beyaz gömlek'), findsOneWidget);
   });
 
+  testWidgets('favori kombinleri ayrı listeler', (WidgetTester tester) async {
+    final favoriteOutfit = SavedOutfit(
+      outfit: Outfit(
+        id: 1,
+        name: 'Favori kombini',
+        createdAt: '2026-12-10',
+        isFavorite: true,
+      ),
+      clothes: const [],
+    );
+    final regularOutfit = SavedOutfit(
+      outfit: Outfit(id: 2, name: 'Normal kombini', createdAt: '2026-12-10'),
+      clothes: const [],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OutfitBuilderScreen(
+          userId: 10,
+          clothes: const [],
+          compatibilityRules: const [],
+          repository: FakeOutfitRepository(
+            savedOutfits: [favoriteOutfit, regularOutfit],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Favoriler'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Favori kombini'), findsOneWidget);
+    expect(find.text('Normal kombini'), findsNothing);
+  });
+
   testWidgets('kayıtlı kombini favoriye ekler', (WidgetTester tester) async {
     final repository = FakeOutfitRepository(
       savedOutfits: [

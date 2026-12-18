@@ -421,7 +421,7 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Kombin Stüdyosu'),
@@ -429,10 +429,17 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
             tabs: [
               Tab(text: 'Yeni Kombin'),
               Tab(text: 'Kayıtlı Kombinler'),
+              Tab(text: 'Favoriler'),
             ],
           ),
         ),
-        body: TabBarView(children: [_buildBuilder(), _buildSavedOutfits()]),
+        body: TabBarView(
+          children: [
+            _buildBuilder(),
+            _buildSavedOutfits(),
+            _buildSavedOutfits(favoritesOnly: true),
+          ],
+        ),
       ),
     );
   }
@@ -538,19 +545,28 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
     );
   }
 
-  Widget _buildSavedOutfits() {
+  Widget _buildSavedOutfits({bool favoritesOnly = false}) {
     if (_isLoadingOutfits) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_savedOutfits.isEmpty) {
-      return const Center(child: Text('Kayıtlı kombin yok.'));
+    final savedOutfits = favoritesOnly
+        ? _savedOutfits
+              .where((savedOutfit) => savedOutfit.outfit.isFavorite)
+              .toList()
+        : _savedOutfits;
+    if (savedOutfits.isEmpty) {
+      return Center(
+        child: Text(
+          favoritesOnly ? 'Favori kombin yok.' : 'Kayıtlı kombin yok.',
+        ),
+      );
     }
 
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: _savedOutfits.length,
+      itemCount: savedOutfits.length,
       itemBuilder: (context, index) {
-        final savedOutfit = _savedOutfits[index];
+        final savedOutfit = savedOutfits[index];
         final clothingNames = savedOutfit.clothes
             .map((clothing) => clothing.name)
             .join(', ');
