@@ -73,6 +73,7 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
       final database = await DatabaseHelper.instance.database;
       final colorRows = await database.query('colors', orderBy: 'id ASC');
       final compatibilityRows = await database.query('color_compatibility');
+      // Kıyafetleri kullanıcı kimliğiyle süzüyorum; başka hesabın verisi gelmesin.
       final clothingRows = await database.rawQuery(
         '''
         SELECT clothes.*
@@ -105,6 +106,7 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
 
       final outfitNames = <int, String>{};
       final outfitColorIds = <int, Set<int>>{};
+      // Kombin tablosundaki satırları aynı kombin altında renk kümesi olarak topluyorum.
       for (final row in outfitRows) {
         final outfitId = row['outfitId'] as int;
         outfitNames[outfitId] = row['outfitName'] as String;
@@ -175,8 +177,7 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
         throw const FormatException('Fotoğraf okunamadı.');
       }
 
-      // The sampling square is small so the surrounding background has less
-      // effect when the garment area is narrow.
+      // Küçük örnek karesi, kumaş dar olduğunda arka planın ölçüme karışmasını azaltır.
       final sampleSize = math.max(
         1,
         math.min(decodedImage.width, decodedImage.height) ~/ 20,
@@ -232,6 +233,7 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
   void _addPendingColor() {
     final pending = _pendingColor;
     if (pending == null || _scannedColors.length >= 3) return;
+    // Yeni ölçüm, kullanıcı ekle düğmesine basınca çoklu tarama listesine girer.
     setState(() {
       _scannedColors.add(pending);
       _pendingColor = null;
@@ -246,6 +248,7 @@ class _ColorScannerScreenState extends State<ColorScannerScreen> {
     if (colorId == null) return;
     final selected = _colors.where((color) => color.id == colorId);
     if (selected.isEmpty) return;
+    // Fotoğraftan ölçülen RGB kalır; sadece eşleşen referans rengini düzeltiyorum.
     setState(() {
       _scannedColors[index] = _scannedColors[index].copyWith(
         referenceColor: selected.first,

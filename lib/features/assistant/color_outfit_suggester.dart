@@ -2,7 +2,7 @@ import '../../core/models/clothing.dart';
 import '../../core/models/color_compatibility.dart';
 import '../outfit/outfit_suggestion_engine.dart';
 
-/// Selects wardrobe outfit suggestions that relate to scanned colors.
+/// Taranan renklere uygun gardırop ve kombin önerilerini seçer.
 class ColorOutfitSuggester {
   const ColorOutfitSuggester();
 
@@ -12,6 +12,7 @@ class ColorOutfitSuggester {
     required int scanCount,
   }) {
     if (scanCount == 0 || outfitColors.isEmpty) return false;
+    // Birden fazla renk tarandıysa kombindeki her rengin ortak kümeye uyması gerekir.
     return scanCount > 1
         ? outfitColors.every(compatibleColors.contains)
         : outfitColors.any(compatibleColors.contains);
@@ -32,15 +33,14 @@ class ColorOutfitSuggester {
     final common = compatibleColorIds.toSet();
     final multiple = scans.length > 1;
     if (multiple && common.isEmpty) return const [];
-    // Uygun olmayan bir ayakkabı, geçerli bir üst-alt çiftini elemesin.
+    // Bir ayakkabı uymuyor diye uygun üst-alt çiftini baştan elememek için
+    // çoklu taramada adayları önce ortak uyum renklerine göre daraltıyorum.
     final eligible = multiple
         ? clothes.where((item) => common.contains(item.colorId)).toList()
         : clothes;
     final targetColorIds = <int>{...scans, ...common};
 
-    // Every outfit returned by the existing engine uses at most a top-bottom
-    // pair or one dress, with optional shoes. This bound asks it for all
-    // possible candidates before this class filters them by scanned color.
+    // Kombin motorunun üretebileceği adayları alıp sonra taranan renge göre süzüyorum.
     final candidateLimit = eligible.length * eligible.length + eligible.length;
     final candidates = OutfitSuggestionEngine(
       compatibilityRules: compatibilityRules,

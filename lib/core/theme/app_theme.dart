@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 class AppTheme {
   AppTheme._();
 
+  // Projede kullanılan ana renkleri burada topladım.
   static const Color cream = Color(0xFFF8F5EF);
   static const Color beige = Color(0xFFD8C3A5);
   static const Color olive = Color(0xFF747D48);
@@ -11,6 +12,7 @@ class AppTheme {
 
   static ThemeData get light {
     final baseTextTheme = ThemeData.light().textTheme;
+    // Renk şeması ve bileşen stilleri tüm ekranlarda aynı görünümü sağlar.
     final colors = ColorScheme.fromSeed(seedColor: olive).copyWith(
       primary: olive,
       secondary: beige,

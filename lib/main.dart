@@ -16,6 +16,7 @@ import 'features/wardrobe/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Giriş ekranı açılmadan veritabanı hazır olsun diye burada başlatıyorum.
   await DatabaseHelper.instance.database;
   runApp(const NuanceApp());
 }
@@ -49,6 +50,7 @@ class _AuthenticationGateState extends State<_AuthenticationGate> {
     if (userId == null) {
       throw StateError('Oturum açan kullanıcının kimliği bulunamadı.');
     }
+    // Bu kimlik, sonraki ekranlarda sadece o kullanıcıya ait kayıtları getirmek için kullanılıyor.
     if (!mounted) return;
     setState(() => _userId = userId);
   }
@@ -84,6 +86,7 @@ class _MainNavigationScreenState extends State<_MainNavigationScreen> {
 
   Future<_OutfitTabData> _loadOutfitData() async {
     final database = await DatabaseHelper.instance.database;
+    // Kombin ekranına yalnızca oturum açan kişinin kıyafetlerini aktarıyorum.
     final clothingRows = await database.query(
       'clothes',
       where: 'userId = ?',
@@ -106,11 +109,11 @@ class _MainNavigationScreenState extends State<_MainNavigationScreen> {
     setState(() {
       _selectedIndex = index;
       if (index == 1) {
-        // Reload wardrobe items whenever the Outfit tab opens so clothes
-        // added on the Wardrobe tab appear in the builder.
+        // Gardıropta eklenen yeni kıyafetler Kombin sekmesine gelince yüklensin.
         _outfitRefreshVersion++;
         _outfitData = _loadOutfitData();
       }
+      // Renk ekranına dönünce öneriler güncel gardıroptan hesaplansın.
       if (index == 3) {
         _colorRefreshToken++;
       }
@@ -120,6 +123,7 @@ class _MainNavigationScreenState extends State<_MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     final userId = widget.userId;
+    // Bu sıralama alt menüdeki sekme indeksleriyle aynı olmalı.
     final pages = <Widget>[
       HomeScreen(key: const ValueKey(AppRoutes.wardrobe), userId: userId),
       _buildOutfitTab(userId),
