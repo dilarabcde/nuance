@@ -173,6 +173,7 @@ class _WardrobeListState extends State<_WardrobeList> {
     String message;
     try {
       final database = await DatabaseHelper.instance.database;
+      // Kayıtlı bir kombin eksik kalmasın diye ona bağlı kıyafeti silmiyorum.
       final deleted = await database.delete(
         'clothes',
         where: '''

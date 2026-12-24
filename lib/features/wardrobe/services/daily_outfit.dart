@@ -10,7 +10,9 @@ DailyOutfit? selectDailyOutfit(List<Map<String, Object?>> rows, DateTime now) {
     9 || 10 || 11 => 'Sonbahar',
     _ => 'Kış',
   };
+  // Bugünü de sayınca son 7 gün için 6 gün geri gidiyorum.
   final cutoff = today.subtract(const Duration(days: 6));
+  // Sorguda her parça ayrı satırda. Aynı kombinin parçalarını bir araya topluyorum.
   final groups = <int, List<Map<String, Object?>>>{};
   for (final row in rows) {
     groups.putIfAbsent(row['outfitId'] as int, () => []).add(row);
@@ -46,6 +48,7 @@ DailyOutfit? selectDailyOutfit(List<Map<String, Object?>> rows, DateTime now) {
       pieces: [for (final part in parts) part['clothingName'] as String],
     ));
   }
+  // Puan ve yakın zamanda giyilme durumu eşitse gün sayısına göre sırayla seçiyorum.
   final dayIndex = today.difference(DateTime.utc(1970)).inDays;
   return candidates[dayIndex % candidates.length];
 }

@@ -25,6 +25,8 @@ class _WardrobeDetectiveState extends State<WardrobeDetective> {
         .toIso8601String()
         .split('T')
         .first;
+    // Her kıyafet için kaç kez ve en son ne zaman giyildiğini buluyorum.
+    // LEFT JOIN sayesinde hiç giyilmeyenler de listede kalıyor.
     final rows = await database.rawQuery(
       '''
       WITH worn_usage AS (
@@ -90,6 +92,7 @@ class _WardrobeDetectiveState extends State<WardrobeDetective> {
             .toIso8601String()
             .split('T')
             .first;
+        // Liste çoktan aza sıralı. İlk sırayı paylaşanların hepsini alıyorum.
         final mostWorn = usage.takeWhile(
           (item) => item.count > 0 && item.count == usage.first.count,
         );

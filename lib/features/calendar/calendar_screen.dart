@@ -117,6 +117,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
   }
 
   Future<bool> _confirmRecentRepeat(int outfitId, DateTime targetDay) async {
+    // Tekrar uyarısı için seçtiğim günden önceki 7 güne bakıyorum.
     const warningDays = 7;
     final start = DateTime(
       targetDay.year,
@@ -222,6 +223,7 @@ class _CalendarBodyState extends State<_CalendarBody> {
       if (!mounted || outfitId == null) return;
       if (!await _confirmRecentRepeat(outfitId, day) || !mounted) return;
       final date = _dateKey(day);
+      // Aynı kombini aynı güne iki kez eklememek için NOT EXISTS kullandım.
       final added = await database.transaction((transaction) async {
         await transaction.execute(
           '''

@@ -18,6 +18,7 @@ class _DailyOutfitCardState extends State<DailyOutfitCard> {
   Future<DailyOutfit?> _loadOutfit() async {
     final database = await DatabaseHelper.instance.database;
     final now = DateTime.now();
+    // Her kombin için son giyildiği tarihi buluyorum. Hiç giyilmediyse tarih boş kalıyor.
     final rows = await database.rawQuery(
       '''
       SELECT outfits.id AS outfitId, outfits.name AS outfitName,

@@ -31,6 +31,8 @@ class _OutfitRefreshDialogState extends State<OutfitRefreshDialog> {
         .toIso8601String()
         .split('T')
         .first;
+    // Sadece bir parçayı değiştiriyorum. Yeni parça aynı kategoriden olmalı
+    // ve kombinde kalan her parçayla renk olarak uyumlu olmalı.
     final rows = await database.rawQuery(
       '''
       WITH original_parts AS (
