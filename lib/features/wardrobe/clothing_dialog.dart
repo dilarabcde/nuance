@@ -86,6 +86,7 @@ class _ClothingDialogState extends State<ClothingDialog> {
     Directory? photoDirectory;
     try {
       final database = await DatabaseHelper.instance.database;
+      // Fotoğrafı telefonda saklıyorum. SQLite’a sadece dosya yolu gidiyor.
       var imagePath = existing?.imagePath ?? '';
       if (photo != null) {
         final documents = await getApplicationDocumentsDirectory();
@@ -127,6 +128,7 @@ class _ClothingDialogState extends State<ClothingDialog> {
           return;
         }
 
+        // Kıyafeti düzenlersem geçmişte giyilen kombin de değişir. Bunu engelliyorum.
         final wornEntries = await transaction.rawQuery(
           '''
           SELECT 1

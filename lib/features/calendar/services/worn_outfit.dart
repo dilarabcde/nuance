@@ -1,5 +1,6 @@
 // İlk iki parametre kullanıcı kimliği ve bugünün YYYY-MM-DD tarihidir.
 // Eksik veya başka kullanıcıya ait tek bir parça bile varsa kombin sayılmaz.
+// İleri tarihli planları yanlışlıkla giyildi işaretlense bile saymıyorum.
 const wornOutfitCondition = '''
   outfits.userId = ? AND calendar_entries.isWorn = 1
   AND substr(calendar_entries.date, 1, 10) <= ?
